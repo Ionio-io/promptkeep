@@ -1,0 +1,29 @@
+# The hub on a server whose web proxy (Caddy, nginx) runs in Docker. scripts/deploy-hub.sh runs this;
+# docs/hub/DEPLOY.md explains it. No port is published: only containers on the proxy's network reach
+# the hub, as http://promptkeep-hub:8421, and the proxy adds the encryption.
+name: promptkeep
+services:
+  hub:
+    build: ../..
+    image: promptkeep-hub
+    container_name: promptkeep-hub
+    restart: unless-stopped
+    # A pasted 50 MB file takes about 600 MB while it is stored, and two may arrive at once.
+    mem_limit: 2g
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      PROMPTKEEP_HUB_URL: ${HUB_URL:?the address people open, like https://hub.example.com}
+      PROMPTKEEP_HUB_PLUGIN_SOURCE: ${PLUGIN_SOURCE:-Mercity-AI/promptkeep}
+    volumes:
+      - ${HUB_DIR:?}/data:/data
+      - ${HUB_DIR:?}/backup:/backup
+    networks: [proxy]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?the Docker network the proxy is on}

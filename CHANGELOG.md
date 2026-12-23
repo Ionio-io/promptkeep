@@ -18,6 +18,10 @@ how deprecations work, is in [docs/API.md](docs/API.md).
   On a login two people share, every new session asks whose it is and is not
   sent before somebody answers. `promptkeep hub backup` and `verify` keep the
   data safe.
+- The hub has web pages for its admins: people and their laptops, sessions,
+  prompts, and one-line install commands (`curl … | sh`) that install the plugin
+  and connect a laptop. `/promptkeep:pause` and `/promptkeep:resume` stop and
+  restart recording on a machine; what is typed in between is never sent.
 
 - Provider adapter interface (`promptkeep.integrations.ProviderAdapter`): all
   provider-specific knowledge now lives in an adapter, and the tracking

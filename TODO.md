@@ -30,11 +30,11 @@ uv run pytest -q --cov --cov-fail-under=85
 
 ## The hub and the Claude Code plugin
 
-- Never run yet: the Docker image, the hub and the plugin on Linux, the plugin under WSL.
+- Never run yet: the plugin on Linux and under WSL. (The hub runs in Docker on Linux since 23 December 2026.)
 - Not known: whether the desktop app and other apps built on Claude Code show the plugin's line at
   session start. On a shared login that line is a question, and unanswered sessions wait.
 - The plugin installs from `main`; the hub needs a PyPI release for `pip install 'promptkeep[hub]'`.
-- Next: a web UI on top of `hub/reader.py`. Later, maybe: Codex.
+- Later, maybe: Codex.
 
 ## Provider adapters
 

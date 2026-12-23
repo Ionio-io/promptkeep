@@ -9,6 +9,58 @@ command below works on that directory, given as `--data DIR` or `PROMPTKEEP_HUB_
 > encrypted disk, encrypted backups, few people with a login on the host, and never plain HTTP
 > across a network you don't control.
 
+## The short way: one script
+
+For a server you reach with `ssh`, with Docker, and with a web proxy that itself runs in Docker. For anything
+else, start at [1. Start it](#1-start-it).
+
+**The first time:**
+
+1. **Point the name at the server**: an A record for, say, `hub.example.com`. Behind Cloudflare's proxy, set
+   SSL/TLS to Full (strict). The hub's largest upload, 50 MB, is within Cloudflare's limit.
+2. **Put the settings on the server.** `docker network ls` shows the network your proxy is on.
+
+   ```bash
+   ssh my-server mkdir -p /srv/promptkeep
+   scp deploy/hub/env.example my-server:/srv/promptkeep/.env      # then edit it there
+   ```
+3. **Send the hub over.** It ends by saying the proxy doesn't answer yet, which is right.
+
+   ```bash
+   scripts/deploy-hub.sh my-server
+   ```
+4. **Tell the proxy.** For Caddy, add [deploy/hub/Caddyfile.example](../../deploy/hub/Caddyfile.example) with your
+   name in it. On a proxy that other sites share, back up its config, `caddy validate`, and only then
+   `caddy reload`.
+5. **Make yourself an admin token**, and sign in with it at your address:
+
+   ```bash
+   ssh my-server docker exec promptkeep-hub promptkeep hub token create --scope admin
+   ```
+
+**To update:** the same command again, from an up-to-date `main`:
+
+```bash
+git switch main && git pull && scripts/deploy-hub.sh my-server
+```
+
+It builds the new version while the old one runs, backs the data up to `/srv/promptkeep/backup/latest`, swaps
+them (a few seconds, in which laptops keep what they have and try again), and checks the public address.
+
+**To go back** to the version before, on the server:
+
+```bash
+docker tag promptkeep-hub:previous promptkeep-hub
+cd /srv/promptkeep/app && HUB_DIR=/srv/promptkeep docker compose \
+  --env-file /srv/promptkeep/.env -f deploy/hub/compose.yml up -d --no-build
+```
+
+If the newer version changed the database, the older one refuses it: put the backup back as well
+([5. Back it up](#5-back-it-up)).
+
+**Invite people only once the plugin they get is on GitHub.** Laptops install it from `PLUGIN_SOURCE`'s main
+branch, not from your server.
+
 ## 1. Start it
 
 **With uv**, from a checkout:
@@ -80,7 +132,29 @@ tailscale serve --bg 8421                 # https://<machine>.<tailnet>.ts.net
 The hub ignores `X-Forwarded-*` headers unless told whom to believe
 (`promptkeep hub serve --trusted-proxy 127.0.0.1`).
 
-## 3. Connect a machine
+## 3. Sign in, and connect people
+
+```bash
+promptkeep hub token create --scope admin     # shown once; keep it like a password
+```
+
+Open the hub's address in a browser and sign in with it. Under **People**, add somebody and send them
+the command it shows. They run it once in a terminal, and it installs the plugin and connects their
+laptop:
+
+```bash
+curl -fsSL https://hub.example.com/i/ABCD-EFGH | sh
+```
+
+A command works for one laptop, within 3 days. Tell the hub its own address, so that the commands have
+the right one: `promptkeep hub serve --url https://hub.example.com` (or `PROMPTKEEP_HUB_URL`). To
+install the plugin from somewhere other than this repository, set `--plugin-source`
+(`PROMPTKEEP_HUB_PLUGIN_SOURCE`) to an `owner/repo` or git URL the laptops can reach.
+
+The pages also show who has recording paused, find sessions and prompts, disconnect a laptop, and move
+or delete a session. Everybody with an admin token sees everything.
+
+### From the command line
 
 An identity is a person whose work is kept apart. Make one per person, then one pairing code per
 person per machine:
@@ -100,7 +174,7 @@ installed first:
 /promptkeep:setup https://hub.example.com ABCD-EFGH
 ```
 
-A code works once, for 15 minutes. A machine that was never paired sends nothing.
+A code works once, for 15 minutes or as long as `--days` says. A machine that was never paired sends nothing.
 
 Someone with two laptops gets two codes for one identity. Two people on one laptop get a code each;
 read [When someone else uses your computer](../../plugins/claude-code/README.md#when-someone-else-uses-your-computer)

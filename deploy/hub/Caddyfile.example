@@ -1,0 +1,9 @@
+# The hub's block for the Caddy in front of it. Change the name, then add it to that Caddy's config.
+hub.example.com {
+	# The largest upload is a 50 MB file; anything far past that is a mistake.
+	request_body {
+		max_size 145MB
+	}
+	encode zstd gzip
+	reverse_proxy promptkeep-hub:8421
+}

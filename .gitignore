@@ -9,3 +9,6 @@ build/
 *.promptkeep.db*
 .coverage
 coverage.xml
+
+# Notes about our own servers: this repository is public.
+docs/internal/

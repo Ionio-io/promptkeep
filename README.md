@@ -429,7 +429,8 @@ and [a computer or login used by several people](plugins/claude-code/README.md#w
 both have documented rules, limits included. Read it back with
 `promptkeep hub sessions | show | prompts | export`, or over the hub's HTTP API.
 
-[Using the plugin](plugins/claude-code/README.md) · [Running a hub](docs/hub/DEPLOY.md) ·
+[How it works](docs/hub/README.md) · [Inviting people](docs/hub/INVITE.md) ·
+[For admins](docs/hub/ADMIN.md) · [Using the plugin](plugins/claude-code/README.md) · [Running a hub](docs/hub/DEPLOY.md) ·
 [The protocol](docs/hub/PROTOCOL.md)
 
 ## Background writes

@@ -200,6 +200,10 @@ Load-bearing design decisions (breaking these breaks the library's contract):
 
 ## The hub and the Claude Code plugin
 
+Start at `docs/hub/README.md`. `scripts/deploy-hub.sh HOST` ships the hub (`deploy/hub/`). Which server is ours,
+and what else runs there, is in `docs/internal/SERVER.md`: git ignores it because this repository is public,
+so never copy its contents into a tracked file. Read it before touching the server.
+
 `docs/hub/PROTOCOL.md` is the contract between `src/promptkeep/hub/` (server, `hub` extra) and
 `plugins/claude-code/` (client); change it first, then both sides. What must stay true:
 
@@ -216,6 +220,8 @@ Load-bearing design decisions (breaking these breaks the library's contract):
 - **A session never changes hands once used** (`sessions.withhold`), be it by `use`, by resuming
   (`reopen`) or by forking (`_trace`). A cut in a file does not
   separate one person's late output from the next one's first words, whatever the timing.
+- **What was typed while paused is never sent**, not by `import` or `sync --again` either. Segments
+  after a pause say `after_pause`, and whatever lifts a `since` has to skip them.
 - **Only the hub's own acknowledgement moves a cursor**, one that accounts for what was sent. A bare
   2xx may be a proxy's login page.
 - **Hooks exit 0, print nothing but the SessionStart notice, and never wait for the network.**
@@ -225,7 +231,12 @@ Load-bearing design decisions (breaking these breaks the library's contract):
 - Fixtures are synthetic. The repo is public: never paste a real transcript line into it.
 
 Layers: `models` → `transcript` (pure) → `derive` → `store` (every write) / `reader` (every query)
-→ `app` (HTTP) / `cli`; `upkeep` (backup, verify) sits beside `app`. There is no UI yet; it should sit on `reader`.
+→ `app` (HTTP) / `cli`; `upkeep` (backup, verify) sits beside `app`. `app` mounts `install` (the one-line
+installer) and `ui` (the admin pages). The pages present what `reader` returns, and every form
+carries the key `ui._form_key` derives from the admin token. They wear the design system of Ionio's
+CRM, not the local dashboard's look: its tokens are copied into `hub/static/style.css`, its rules are
+in the CRM's `DESIGN.md` (no all-caps labels, no dashes as placeholders, colour only where it says
+something). The security policy allows no inline style or script.
 
 ## SQLite/peewee specifics
 
