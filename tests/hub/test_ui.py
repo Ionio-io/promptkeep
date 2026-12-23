@@ -261,7 +261,9 @@ def test_the_installer_installs_and_pairs(tmp_path):
     fake_claude(tmp_path, "Paired. Profile ann")
     done = run_installer(tmp_path, install.script(URL, "ABCD-EFGH", "some/where"))
     assert done.returncode == 0, done.stderr
-    assert "marketplace add some/where" in (tmp_path / "calls").read_text()
+    calls = (tmp_path / "calls").read_text()
+    assert "marketplace add some/where" in calls
+    assert calls.index("marketplace update promptkeep") < calls.index("plugin update promptkeep")
     assert (tmp_path / "setup").read_text().split() == ["setup", URL, "ABCD-EFGH"]
 
 

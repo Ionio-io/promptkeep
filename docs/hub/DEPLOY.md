@@ -58,6 +58,9 @@ cd /srv/promptkeep/app && HUB_DIR=/srv/promptkeep docker compose \
 If the newer version changed the database, the older one refuses it: put the backup back as well
 ([5. Back it up](#5-back-it-up)).
 
+**A push to that branch is a release.** With a new `version` in `plugin.json`, every paired laptop picks it
+up by itself, so guard who can push there: it is code that runs on all of them.
+
 **Invite people only once the plugin they get is on GitHub.** Laptops install it from `PLUGIN_SOURCE`'s main
 branch, not from your server.
 

@@ -57,8 +57,9 @@ main() {
     [ -n "$$claude" ] || fail "Claude Code was not found. Install it, then run this again."
 
     echo "Installing the promptkeep plugin..."
-    "$$claude" plugin marketplace add "$$source" </dev/null >/dev/null 2>&1 ||
-        "$$claude" plugin marketplace update promptkeep </dev/null >/dev/null 2>&1 ||
+    "$$claude" plugin marketplace add "$$source" </dev/null >/dev/null 2>&1
+    # Adding one that is there already fetches nothing, so always ask for the latest.
+    "$$claude" plugin marketplace update promptkeep </dev/null >/dev/null 2>&1 ||
         fail "could not add the plugin's source, $$source."
     said=$$("$$claude" plugin install promptkeep@promptkeep </dev/null 2>&1) ||
         fail "could not install the plugin: $$said"
@@ -79,7 +80,8 @@ main() {
     echo "$$said"
     echo
     echo "Done. Restart Claude Code if it is open."
-    echo "To pause recording at any time, type /promptkeep:pause in Claude Code."
+    echo "To pause recording at any time, type /promptkeep:pause in Claude Code,"
+    echo "or /promptkeep:pause chat for only the chat you are in."
 }
 
 main
