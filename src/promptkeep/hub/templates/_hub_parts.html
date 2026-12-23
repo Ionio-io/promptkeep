@@ -1,0 +1,55 @@
+{# Pieces that several pages use. Import them "with context": they need the form key and the names. #}
+{% macro icon(name, size="") %}<svg class="icon {{ size }}" aria-hidden="true"><use href="{{ asset('icons.svg') }}#{{ name }}"/></svg>{% endmacro %}
+{% macro key() %}<input type="hidden" name="key" value="{{ form_key }}">{% endmacro %}
+{% macro time(moment, missing="None") %}{% if moment %}<time datetime="{{ moment }}">{{ moment|when }} UTC</time>{% else %}{{ missing }}{% endif %}{% endmacro %}
+{% macro face(name, size="") %}<span class="face {{ size }} tone-{{ name|tone }}" aria-hidden="true">{{ name|initials }}</span>{% endmacro %}
+
+{% macro person(slug) %}
+{% set name = names.get(slug, slug) %}
+<a class="who" href="/people/{{ slug }}">{{ face(name) }}<span class="cut">{{ name }}</span></a>
+{% endmacro %}
+
+{% macro state(device, name=true) %}
+<span class="tag tone-{{ 'yellow' if device.paused_at else 'green' }}" title="{{ device.name }}"><span class="cut">{% if name %}<span class="optional">{{ device.name }}: </span>{% endif %}{{ "Paused" if device.paused_at else "Recording" }}</span></span>
+{% endmacro %}
+
+{% macro dialog(id, title) %}
+<div class="dialog" id="{{ id }}" popover role="dialog" aria-labelledby="{{ id }}-title">
+  <h2 id="{{ id }}-title">{{ title }}</h2>
+  {{ caller() }}
+</div>
+{% endmacro %}
+
+{% macro cancel(id) %}<button type="button" popovertarget="{{ id }}" popovertargetaction="hide">Cancel</button>{% endmacro %}
+
+{% macro filter_row(action) %}
+<form class="filters" method="get" action="{{ action }}">
+  <input type="search" name="q" placeholder="Search" aria-label="Search" value="{{ filters.q or '' }}">
+  <select name="identity" aria-label="Person">
+    <option value="">Everyone</option>
+    {% for slug, name in names.items() %}<option value="{{ slug }}" {% if slug == filters.identity %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <input type="text" name="project" placeholder="Whole folder path" aria-label="Folder" value="{{ filters.project or '' }}">
+  <label>From <input type="date" name="since" value="{{ filters.since or '' }}"></label>
+  <label>Before <input type="date" name="until" value="{{ filters.until or '' }}"></label>
+  <button>Filter</button>
+  {% if filters %}<a class="button" href="{{ action }}">Clear</a>{% endif %}
+</form>
+{% endmacro %}
+
+{% macro session_rows(rows, whose=true) %}
+<table class="rows">
+<thead><tr><th>Session</th>{% if whose %}<th class="person">Person</th>{% endif %}<th class="folder optional">Folder</th><th class="number optional">Prompts</th><th class="when">Last active</th></tr></thead>
+<tbody>
+{% for s in rows %}
+{% set title = s.title or s.first_prompt or "Untitled session" %}
+<tr>
+  <td class="main"><a class="cut" href="/sessions/{{ s.key }}" title="{{ title }}">{{ title }}</a></td>
+  {% if whose %}<td>{{ person(s.identity) }}</td>{% endif %}
+  <td class="folder optional">{% if s.cwd %}<a class="cut" href="/sessions?{{ {'project': s.cwd}|urlencode }}" title="{{ s.cwd }}">{{ s.cwd.rstrip("/").split("/")[-1] or s.cwd }}</a>{% else %}<span class="muted">None</span>{% endif %}</td>
+  <td class="number optional">{{ s.prompt_count }}</td>
+  <td class="when">{{ time(s.last_activity_at) }}</td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% endmacro %}

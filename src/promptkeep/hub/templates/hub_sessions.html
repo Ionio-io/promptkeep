@@ -1,0 +1,11 @@
+{% extends "hub_base.html" %}{% import "_hub_parts.html" as parts with context %}
+{% block title %}Sessions{% endblock %}
+{% block crumbs %}<span aria-current="page">Sessions</span>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Sessions</h1><p>Every Claude Code conversation, the latest first.</p></div></div>
+{{ parts.filter_row("/sessions") }}
+{% if items %}{{ parts.session_rows(items) }}
+{% elif filters %}<div class="empty"><strong>No session matches</strong>Try fewer filters.</div>
+{% else %}<div class="empty"><strong>No sessions yet</strong>They appear here once a connected laptop uses Claude Code.</div>{% endif %}
+{% if next_cursor %}<div class="more"><a class="button" href="{{ here(request, cursor=next_cursor) }}">Older sessions</a></div>{% endif %}
+{% endblock %}

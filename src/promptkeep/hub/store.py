@@ -59,10 +59,11 @@ from .models import (
     Token,
     hub_proxy,
 )
+from .transcript import normalise_time
 
 logger = logging.getLogger("promptkeep.hub")
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # FULL, not NORMAL: in WAL mode NORMAL may lose the last commits on power
 # failure, and those are lines the client has already been told are safe.
@@ -191,6 +192,9 @@ def open_hub(data_dir: Path) -> None:
             version = database.pragma("user_version")
             if version == 0:
                 database.create_tables(HUB_MODELS)
+                database.pragma("user_version", SCHEMA_VERSION)
+            elif version == 1:
+                database.execute_sql('ALTER TABLE "device" ADD COLUMN "paused_at" TEXT')
                 database.pragma("user_version", SCHEMA_VERSION)
         if version > SCHEMA_VERSION:
             database.close()
@@ -387,6 +391,16 @@ def pair(code: str, device: dict[str, Any]) -> PairResult:
         ).execute()
         token = mint_token("ingest", identity, row)
     return PairResult(token=token, identity=identity, device=row)
+
+
+def set_paused(principal: Principal, paused_at: Any) -> str | None:
+    """Note since when a device has recording paused, or with None that it has not."""
+    moment = normalise_time(paused_at) if isinstance(paused_at, str) else None
+    if moment is None and paused_at is not None:
+        raise HubError("bad_request", "paused_at must be an ISO 8601 time or null")
+    with _write():
+        Device.update(paused_at=moment).where(Device.id == principal.device.id).execute()
+    return moment
 
 
 def authenticate(bearer: str | None) -> Principal | None:

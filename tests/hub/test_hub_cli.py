@@ -117,7 +117,8 @@ def test_identities(data, capsys):
 def test_pair_prints_the_line_to_type(data, capsys, url, line):
     out = run(capsys, "pair", "ann", "--url", url).splitlines()
     code = out[0].split()[1]
-    assert out[2].strip() == line.format(code=code)
+    assert out[2].strip().endswith(f"/i/{code} | sh")
+    assert out[4].strip() == line.format(code=code)
     store.open_hub(data)
     paired = store.pair(code, {"id": "bbbbbbbb-0000-4000-8000-000000000001", "name": "desk"})
     assert paired.identity.slug == "ann"

@@ -1,0 +1,48 @@
+{% extends "hub_base.html" %}{% import "_hub_parts.html" as parts with context %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block crumbs %}<a href="/">People</a>{{ parts.icon("caret", "small") }}<span class="cut" aria-current="page">{{ person.name }}</span>{% endblock %}
+{% block actions %}<form method="post" action="/people/{{ person.slug }}/invite">{{ parts.key() }}<button {% if not devices and not command %}class="primary"{% endif %}>{{ parts.icon("plus", "small") }}Connect a laptop</button></form>{% endblock %}
+{% block content %}
+<div class="split">
+<div class="column">
+  <div class="head">{{ parts.face(person.name, "large") }}<div><h1>{{ person.name }}</h1></div></div>
+  {% if command %}
+  <div class="invite">
+    <strong>Send this to {{ person.name }}</strong>
+    <p class="meta">They run it once in a terminal on their laptop.</p>
+    <div class="line"><code id="command">{{ command }}</code><button type="button" class="primary" data-copy="command">{{ parts.icon("copy", "small") }}<span>Copy</span></button></div>
+    <p class="meta">Works for one laptop, within {{ days }} days, and is shown only now. Whoever runs it is recorded as {{ person.name }}.</p>
+  </div>
+  {% endif %}
+  <section><h2>Latest sessions</h2></section>
+  {% if sessions %}{{ parts.session_rows(sessions, whose=false) }}
+  <div class="more"><a class="button" href="/sessions?identity={{ person.slug }}">All sessions</a> <a class="button" href="/prompts?identity={{ person.slug }}">All prompts</a></div>
+  {% else %}<div class="empty"><strong>Nothing kept yet</strong>{{ "Sessions appear here once they use Claude Code." if devices else "Connect a laptop first." }}</div>{% endif %}
+</div>
+<aside class="aside">
+  <section><h2>Laptops</h2>
+    {% for d in devices %}
+    <div class="item">{{ parts.icon("laptop") }}
+      <div><span class="cut" title="{{ d.name }}">{{ d.name }}</span><span class="cut meta">{% if d.paused_at %}Since {{ parts.time(d.paused_at) }}{% else %}Last heard {{ parts.time(d.last_seen_at, "never") }}{% endif %}</span></div>
+      {{ parts.state(d, name=false) }}
+      <button class="quiet square" popovertarget="cut-{{ d.token }}" aria-label="Disconnect {{ d.name }}" title="Disconnect">{{ parts.icon("x", "small") }}</button>
+    </div>
+    {% call parts.dialog("cut-" ~ d.token, "Disconnect " ~ d.name ~ "?") %}
+    <p>It can send nothing more until you connect it again. What it sent before stays here.</p>
+    <form method="post" action="/people/{{ person.slug }}/devices/{{ d.token }}/revoke">{{ parts.key() }}
+      <div class="actions">{{ parts.cancel("cut-" ~ d.token) }}<button class="danger">Disconnect</button></div>
+    </form>
+    {% endcall %}
+    {% else %}<p class="muted">None connected.</p>{% endfor %}
+  </section>
+  <section><h2>Details</h2>
+    <dl>
+      <div class="prop"><dt>Sessions</dt><dd>{{ person.sessions }}</dd></div>
+      <div class="prop"><dt>Prompts</dt><dd>{{ person.prompts }}</dd></div>
+      <div class="prop"><dt>Last active</dt><dd>{{ parts.time(person.last_activity_at, "Never") }}</dd></div>
+      <div class="prop"><dt>Short name</dt><dd class="cut">{{ person.slug }}</dd></div>
+    </dl>
+  </section>
+</aside>
+</div>
+{% endblock %}

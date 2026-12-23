@@ -1,0 +1,31 @@
+{% extends "hub_base.html" %}{% import "_hub_parts.html" as parts with context %}
+{% block title %}People{% endblock %}
+{% block crumbs %}<span aria-current="page">People</span>{% endblock %}
+{% block actions %}<button class="primary" popovertarget="add">{{ parts.icon("plus", "small") }}Add person</button>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>People</h1><p>Whose Claude Code sessions this hub keeps.</p></div></div>
+{% if people %}
+<table class="rows">
+<thead><tr><th>Person</th><th>Laptops</th><th class="number optional">Sessions</th><th class="number optional">Prompts</th><th class="when optional">Last active</th></tr></thead>
+<tbody>
+{% for p in people %}
+<tr>
+  <td class="main">{{ parts.person(p.slug) }}</td>
+  <td><div class="tags">{% for d in machines.get(p.slug, []) %}{{ parts.state(d) }}{% else %}<span class="tag plain tone-gray">Not connected</span>{% endfor %}</div></td>
+  <td class="number optional">{{ p.sessions }}</td>
+  <td class="number optional">{{ p.prompts }}</td>
+  <td class="when optional">{{ parts.time(p.last_activity_at, "Never") }}</td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% else %}
+<div class="empty"><strong>Nobody yet</strong>Add a person to get the command that connects their laptop.</div>
+{% endif %}
+{% call parts.dialog("add", "Add a person") %}
+<p>You get a command to send them. It connects their laptop.</p>
+<form method="post" action="/people">{{ parts.key() }}
+  <label>Name <input type="text" name="name" required maxlength="60" autofocus autocomplete="off"></label>
+  <div class="actions">{{ parts.cancel("add") }}<button class="primary">Add person</button></div>
+</form>
+{% endcall %}
+{% endblock %}

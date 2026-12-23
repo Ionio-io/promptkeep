@@ -1,0 +1,84 @@
+{% extends "hub_base.html" %}{% import "_hub_parts.html" as parts with context %}
+{% set title = about.title or (about.first_prompt or "Untitled session")|truncate(90) %}
+{% set name = names.get(about.identity, about.identity) %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumbs %}<a href="/sessions">Sessions</a>{{ parts.icon("caret", "small") }}<span class="cut" aria-current="page">{{ title }}</span>{% endblock %}
+{% macro blobs(m) %}{% for b in m.blobs %}{% if b.media_type in images %}<img src="/sessions/{{ about.key }}/blobs/{{ b.sha256 }}" alt="Attached image" loading="lazy">{% else %}<a class="attached button" href="/sessions/{{ about.key }}/blobs/{{ b.sha256 }}">{{ parts.icon("file") }}Attached file</a>{% endif %}{% endfor %}{% endmacro %}
+{% block content %}
+<div class="split">
+<div class="column">
+  <div class="head"><div><h1>{{ title }}</h1></div></div>
+  <div class="talk">
+  {% for part in parts_of_talk %}
+  {% if part.steps %}
+  <details class="steps"><summary>{{ parts.icon("fold") }}{{ part.label }}</summary>
+    {% for m in part.steps %}
+    <details><summary>{{ parts.icon("fold") }}{{ m.label }}</summary><pre>{{ m.text or "Nothing" }}</pre>{{ blobs(m) }}</details>
+    {% endfor %}
+  </details>
+  {% else %}
+  {% set m = part.message %}
+  <article class="said {{ m.kind }}">
+    <div class="who">
+      {% if m.kind == "reply" %}<span class="face claude" aria-hidden="true">C</span>Claude
+      {% elif path == "main.jsonl" %}{{ parts.face(name) }}{{ name }}
+      {% else %}<span class="face claude" aria-hidden="true">C</span>Task from Claude{% endif %}
+      <span class="meta">{{ parts.time(m.timestamp, "") }}</span>
+      {% if m.inherited %}<span class="tag plain tone-gray">From an earlier session</span>{% endif %}
+    </div>
+    {% if m.text %}<div class="text">{{ m.text }}</div>{% endif %}
+    {{ blobs(m) }}
+  </article>
+  {% endif %}
+  {% else %}<div class="empty"><strong>No messages</strong>This transcript holds only Claude Code's own notes.</div>{% endfor %}
+  </div>
+  {% if next_cursor %}<div class="more"><a class="button" href="{{ here(request, after=next_cursor) }}">Continue reading</a></div>{% endif %}
+</div>
+<aside class="aside">
+  <section><h2>Details</h2>
+    <dl>
+      <div class="prop"><dt>Person</dt><dd>{{ parts.person(about.identity) }}</dd></div>
+      <div class="prop"><dt>Laptop</dt><dd class="cut" title="{{ about.device.name }}">{{ about.device.name }}</dd></div>
+      {% if about.cwd %}<div class="prop"><dt>Folder</dt><dd class="cut" title="{{ about.cwd }}">{{ about.cwd }}</dd></div>{% endif %}
+      <div class="prop"><dt>Started</dt><dd>{{ parts.time(about.started_at) }}</dd></div>
+      <div class="prop"><dt>Last active</dt><dd>{{ parts.time(about.last_activity_at) }}</dd></div>
+      <div class="prop"><dt>Prompts</dt><dd>{{ about.prompt_count }}</dd></div>
+      <div class="prop"><dt>Tokens written</dt><dd>{{ "{:,}".format(about.output_tokens) }}</dd></div>
+    </dl>
+  </section>
+  {% if about.files|length > 1 %}
+  <section><h2>Transcripts</h2>
+    {% for f in about.files %}<a class="item" href="?{{ {'path': f.path}|urlencode }}" title="{{ f.path }}" {% if f.path == path %}aria-current="page"{% endif %}>{{ parts.icon("sessions") }}<span class="cut">{{ "Main conversation" if f.path == "main.jsonl" else f.path.split("/")[-1].removesuffix(".jsonl") }}</span></a>{% endfor %}
+  </section>
+  {% endif %}
+  {% set files = about.attachments|selectattr("path")|list %}
+  {% if files %}
+  <section><h2>Files</h2>
+    {% for f in files %}
+    {% if f.sha256 %}<a class="item" href="/sessions/{{ about.key }}/blobs/{{ f.sha256 }}" title="{{ f.path }}">{{ parts.icon("file") }}<span class="cut">{{ f.path.split("/")[-1] }}</span><span class="meta">{{ f.size|filesizeformat }}</span></a>
+    {% else %}<div class="item" title="{{ f.path }}">{{ parts.icon("file") }}<span class="cut">{{ f.path.split("/")[-1] }}</span><span class="meta">Too large to keep</span></div>{% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section><h2>Manage</h2>
+    <div class="actions">
+      {% if names|length > 1 %}<button popovertarget="move">Move to someone else</button>{% endif %}
+      <button class="quiet" popovertarget="delete">Delete</button>
+    </div>
+  </section>
+</aside>
+</div>
+{% call parts.dialog("move", "Move this session") %}
+<p>For when it was recorded under the wrong person. What follows in it moves too.</p>
+<form method="post" action="/sessions/{{ about.key }}/move">{{ parts.key() }}
+  <label>Whose is it? <select name="identity">{% for slug, other in names.items() if slug != about.identity %}<option value="{{ slug }}">{{ other }}</option>{% endfor %}</select></label>
+  <div class="actions">{{ parts.cancel("move") }}<button class="primary">Move session</button></div>
+</form>
+{% endcall %}
+{% call parts.dialog("delete", "Delete this session?") %}
+<p>This can't be undone. If somebody still has the session open, their next messages appear here again.</p>
+<form method="post" action="/sessions/{{ about.key }}/delete">{{ parts.key() }}
+  <div class="actions">{{ parts.cancel("delete") }}<button class="danger">Delete session</button></div>
+</form>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Hub{% endblock %} · promptkeep</title>
+<link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+<link rel="stylesheet" href="{{ asset('style.css') }}">
+<script src="{{ asset('ui.js') }}" defer></script>
+</head>
+<body>
+{% import "_hub_parts.html" as parts with context %}
+{% if form_key %}
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+  <div class="side" id="menu" popover>
+    <a class="brand" href="/"><img src="{{ asset('favicon.svg') }}" alt=""><span class="cut">promptkeep hub</span></a>
+    <form class="find" method="get" action="/prompts" role="search">
+      {{ parts.icon("search") }}<input type="search" name="q" placeholder="Search prompts" aria-label="Search prompts">
+    </form>
+    <nav aria-label="Main">
+      {% for name, href, icon in (("People", "/", "users"), ("Sessions", "/sessions", "sessions"), ("Prompts", "/prompts", "prompts")) %}
+      {% set on = active == name|lower %}
+      <a href="{{ href }}" {% if on %}aria-current="page"{% endif %}>{{ parts.icon(icon ~ ("-on" if on else "")) }}{{ name }}</a>
+      {% endfor %}
+    </nav>
+    <form class="account" method="post" action="/logout">
+      {{ parts.key() }}<button>{{ parts.icon("out") }}Sign out</button>
+    </form>
+  </div>
+  <div class="panel">
+    <header class="bar">
+      <button class="quiet square open-menu" popovertarget="menu" aria-label="Open the menu">{{ parts.icon("list") }}</button>
+      <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
+      {% block actions %}{% endblock %}
+    </header>
+    <main id="main">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% else %}
+{% block outside %}{% endblock %}
+{% endif %}
+</body>
+</html>

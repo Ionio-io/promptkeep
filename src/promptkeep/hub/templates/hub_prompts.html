@@ -1,0 +1,24 @@
+{% extends "hub_base.html" %}{% import "_hub_parts.html" as parts with context %}
+{% block title %}Prompts{% endblock %}
+{% block crumbs %}<span aria-current="page">Prompts</span>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Prompts</h1><p>What people typed, the latest first.</p></div></div>
+{{ parts.filter_row("/prompts") }}
+{% if items %}
+<table class="rows">
+<thead><tr><th>Prompt</th><th class="person">Person</th><th class="folder optional">Folder</th><th class="when">When</th></tr></thead>
+<tbody>
+{% for p in items %}
+{% set text = p.text or "An image or file" %}
+<tr>
+  <td class="main"><a class="cut" href="/sessions/{{ p.session }}" title="{{ text|truncate(600) }}">{{ text }}</a></td>
+  <td>{{ parts.person(p.identity) }}</td>
+  <td class="folder optional">{% if p.cwd %}<a class="cut" href="/prompts?{{ {'project': p.cwd}|urlencode }}" title="{{ p.cwd }}">{{ p.cwd.rstrip("/").split("/")[-1] or p.cwd }}</a>{% else %}<span class="muted">None</span>{% endif %}</td>
+  <td class="when">{{ parts.time(p.timestamp) }}</td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% elif filters %}<div class="empty"><strong>No prompt matches</strong>Try fewer filters.</div>
+{% else %}<div class="empty"><strong>No prompts yet</strong>They appear here once a connected laptop uses Claude Code.</div>{% endif %}
+{% if next_cursor %}<div class="more"><a class="button" href="{{ here(request, cursor=next_cursor) }}">Older prompts</a></div>{% endif %}
+{% endblock %}

@@ -165,6 +165,36 @@ def tokens(scope: str | None) -> Listing:
     return {"items": items, "next_cursor": None}
 
 
+def devices(scope: str | None) -> Listing:
+    """Every machine that may upload, once per identity paired on it, newest contact first.
+
+    ``token`` is the id to revoke to cut it off; ``paused_at`` is set while its
+    user has recording paused.
+    """
+    rows = (
+        Token.select(Token, Identity, Device)
+        .join(Identity)
+        .switch(Token)
+        .join(Device)
+        .where(_visible(scope) & (Token.scope == "ingest") & Token.revoked_at.is_null())
+        .order_by(pw.fn.COALESCE(Token.last_used_at, "").desc(), Token.id.desc())
+    )
+    items = [
+        {
+            "token": row.id,
+            "identity": row.identity.slug,
+            "name": row.device.name,
+            "os_user": row.device.os_user,
+            "platform": row.device.platform,
+            "paired_at": row.created_at,
+            "last_seen_at": row.last_used_at,
+            "paused_at": row.device.paused_at,
+        }
+        for row in rows
+    ]
+    return {"items": items, "next_cursor": None}
+
+
 # --- one session -----------------------------------------------------------------------
 
 

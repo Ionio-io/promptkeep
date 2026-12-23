@@ -42,6 +42,8 @@ class Device(HubModel):
     platform = pw.TextField(null=True)
     created_at = pw.TextField()
     last_seen_at = pw.TextField(null=True)
+    # Since when its user has recording paused, as the client last reported it.
+    paused_at = pw.TextField(null=True)
 
 
 class Token(HubModel):

@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 
 [[package]]
@@ -491,6 +491,7 @@ dependencies = [
 [package.optional-dependencies]
 hub = [
     { name = "fastapi" },
+    { name = "jinja2" },
     { name = "uvicorn" },
 ]
 openai = [
@@ -518,6 +519,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", marker = "extra == 'hub'", specifier = ">=0.110" },
     { name = "fastapi", marker = "extra == 'serve'", specifier = ">=0.110" },
+    { name = "jinja2", marker = "extra == 'hub'", specifier = ">=3.1" },
     { name = "jinja2", marker = "extra == 'serve'", specifier = ">=3.1" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=1.0" },
     { name = "peewee", specifier = ">=3.17" },

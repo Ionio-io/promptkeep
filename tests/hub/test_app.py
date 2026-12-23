@@ -549,7 +549,7 @@ class TestErrors:
 
     def test_routes_that_do_not_exist(self, client):
         """404 and 405 from the framework are translated, and there is no API browser."""
-        for url in ("/", "/docs", "/openapi.json", "/v1/nope"):
+        for url in ("/docs", "/openapi.json", "/v1/nope"):
             assert_error(client.get(url), 404, "not_found")
         assert_error(client.get("/v1/ingest"), 405, "method_not_allowed")
 

@@ -1,0 +1,14 @@
+{% extends "hub_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block outside %}
+<main class="login">
+  <div class="login-brand"><img src="{{ asset('favicon.svg') }}" alt="">promptkeep hub</div>
+  <form method="post" action="/login">
+    <div><h1>Sign in</h1><p>With an admin token. Only admins can see this hub.</p></div>
+    <label>Admin token <input type="password" name="token" autocomplete="current-password" required autofocus></label>
+    {% if wrong %}<p class="bad" role="alert">That token doesn't work. It may have been revoked, or it isn't an admin's.</p>{% endif %}
+    <button class="primary">Sign in</button>
+  </form>
+  <p class="meta">To make a token, run <code>promptkeep hub token create --scope admin</code> on the hub's server.</p>
+</main>
+{% endblock %}

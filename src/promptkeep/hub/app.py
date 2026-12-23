@@ -37,7 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
-from . import reader, store
+from . import install, reader, store, ui
 
 logger = logging.getLogger("promptkeep.hub")
 
@@ -58,14 +58,25 @@ _PAIRING_WINDOW_SECONDS = 60
 _INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
-def create_app(limits: store.Limits | None = None) -> FastAPI:
-    """Build the app. Call after ``store.open_hub``; routes use whatever hub is open."""
+def create_app(
+    limits: store.Limits | None = None,
+    *,
+    url: str | None = None,
+    plugin_source: str = install.PLUGIN_SOURCE,
+) -> FastAPI:
+    """Build the app. Call after ``store.open_hub``; routes use whatever hub is open.
+
+    ``url`` is how laptops reach this hub, for the install commands it hands
+    out; without it they repeat the address of the request that asked.
+    """
     limits = limits or store.Limits()
     app = FastAPI(title="promptkeep hub", docs_url=None, redoc_url=None, openapi_url=None)
     _add_error_handlers(app, limits)
     _add_write_routes(app, limits)
     _add_read_routes(app)
     _add_admin_routes(app)
+    install.add_routes(app, url, plugin_source)
+    ui.add_routes(app, url)
     return app
 
 
@@ -283,6 +294,24 @@ def _add_write_routes(app: FastAPI, limits: store.Limits) -> None:
                 },
             }
         )
+
+    @app.post("/v1/device")
+    async def device(request: Request) -> Response:
+        """Take note of whether the caller's machine has recording paused."""
+        principal = await _in_worker(_uploader, request)
+        with store.scratch_file() as body:
+            await _receive(request, body, _SMALL_BODY)
+
+            def work() -> str | None:
+                """Parse and store it. A missing field is a mistake, not "not paused"."""
+                payload = _json_body(body, "", _SMALL_BODY)
+                if not isinstance(payload, dict) or "paused_at" not in payload:
+                    raise store.HubError("bad_request", "paused_at is missing")
+                store.set_paused(principal, payload["paused_at"])
+                return payload["paused_at"]
+
+            paused_at = await _in_worker(work)
+        return JSONResponse({"paused_at": paused_at})
 
     @app.post("/v1/ingest")
     async def ingest(request: Request) -> Response:

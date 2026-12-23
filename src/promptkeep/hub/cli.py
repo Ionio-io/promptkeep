@@ -14,7 +14,7 @@
 
 They work on the data directory itself, so they run on the hub's host, next to
 a running server or without one. Whoever can read that directory can read
-everything: there is no login here, and identities and tokens can only be made
+everything: there is no login here, and tokens can only be made
 here. As in ``promptkeep.cli``, reads present what a ``reader`` function
 returns, as plain text that pipes and greps.
 """
@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 
 import uvicorn
 
-from . import derive, reader, store, upkeep
+from . import derive, install, reader, store, upkeep
 from .app import create_app
 from .models import Session
 from .transcript import MAIN_FILE
@@ -97,6 +97,17 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8421)
     serve.add_argument(
+        "--url",
+        default=os.environ.get("PROMPTKEEP_HUB_URL"),
+        help="how laptops reach this hub, for install commands (default: $PROMPTKEEP_HUB_URL)",
+    )
+    serve.add_argument(
+        "--plugin-source",
+        metavar="SOURCE",
+        default=os.environ.get("PROMPTKEEP_HUB_PLUGIN_SOURCE", install.PLUGIN_SOURCE),
+        help="where laptops get the plugin: owner/repo, a git URL or a path (default: %(default)s)",
+    )
+    serve.add_argument(
         "--trusted-proxy",
         metavar="IPS",
         help="believe X-Forwarded-* from these comma-separated addresses, or * (default: nobody)",
@@ -115,6 +126,7 @@ def _build_parser() -> argparse.ArgumentParser:
     pair.add_argument(
         "--url", default="http://127.0.0.1:8421", help="how that machine reaches this hub"
     )
+    pair.add_argument("--days", type=float, help="how long the code works (default: 15 minutes)")
     token = commands.add_parser("token", help="tokens for reading over HTTP")
     tokens = token.add_subparsers(dest="action", required=True)
     create = command(tokens, "create", _token_create, "make a token; it is shown once")
@@ -178,7 +190,7 @@ def _serve(args: argparse.Namespace) -> None:
     counted in memory. Forwarded headers are off unless asked for, because
     uvicorn's default believes them from any local process.
     """
-    app = create_app()
+    app = create_app(url=args.url, plugin_source=args.plugin_source)
     print(f"promptkeep hub at http://{args.host}:{args.port}", flush=True)
     uvicorn.run(
         app,
@@ -214,15 +226,19 @@ def _identity_list(args: argparse.Namespace) -> None:
 
 def _pair(args: argparse.Namespace) -> None:
     """A pairing code, and the line to type in Claude Code on the other machine."""
-    code = store.new_pairing_code(args.identity)
+    minutes = round(args.days * 24 * 60) if args.days else 15
+    code = store.new_pairing_code(args.identity, minutes)
     url = args.url if "://" in args.url else f"https://{args.url}"
 
     # The plugin refuses to send a token in the clear unless it is told to.
     address = urlsplit(url)
     local = address.hostname in ("localhost", "127.0.0.1", "::1")
     consent = " --allow-http" if address.scheme == "http" and not local else ""
-    print(f"code: {code} (works once, for 15 minutes)")
-    print("In Claude Code on that machine:")
+    lasts = f"{args.days:g} days" if args.days else "15 minutes"
+    print(f"code: {code} (works once, for {lasts})")
+    print("In a terminal on that machine, which also installs the plugin:")
+    print(f"  {install.command(url, code)}")
+    print("Or in Claude Code, where the plugin is installed already:")
     print(f"  /promptkeep:setup {url} {code}{consent}")
     if local:
         print("That address only works on this machine; for another one, pass --url.")
