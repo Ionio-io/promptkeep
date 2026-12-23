@@ -10,6 +10,8 @@ module only remembers positions in it. One JSON file per session::
     held                                    why nobody does, if somebody still might:
                                             "undecided" (`use` will say) or "handover"
     used                                    whether anybody typed anything in it yet
+    paused                                  while recording is paused: what to go back to
+                                            (see ``pause``); absent otherwise
     traced                                  false while a session that began with copied
                                             history has not been compared with its origin
     files   path -> {"epoch", "mark", "segments"}            JSONL, sent line by line
@@ -34,6 +36,10 @@ may quote whoever was there before. So a segment that begins after somebody
 else's content says ``since``: of the main transcript, only records stamped
 later than that are sent (see ``upload.Batch``). That goes for sub-agents too.
 ``withheld`` counts the bytes passed over; `import` can send them after all.
+
+Pausing cuts every file and gives what follows to nobody, for good. What comes
+after `resume` can still repeat it (a title, a summary made by compacting), so
+those segments say ``after_pause``, and nothing ever lifts their ``since``.
 
 ``mark`` is ``[offset, hash of the bytes just before it]`` for the furthest
 position we rely on. If it stops matching, the file was rewritten underneath us.
@@ -255,6 +261,8 @@ def _segment(profile: str | None, start: int, end: int | None = None, **extra) -
 def _open(current: dict, start: int) -> dict:
     """A segment for whatever the session's current profile writes from ``start`` on."""
     extra = {"since": current["since"]} if current.get("since") else {}
+    if current.get("after_pause"):
+        extra["after_pause"] = True
     return _segment(current["profile"], start, **extra, **_holding(current))
 
 
@@ -425,9 +433,12 @@ def _make_private(current: dict) -> None:
 
 def _vouch(current: dict) -> None:
     """The whole session is its owner's after all, so send what was passed over for want of proof."""
-    current["since"] = None
+    if not current.get("after_pause"):
+        current["since"] = None
     for file in current["files"].values():
         for segment in file["segments"]:
+            if segment.get("after_pause"):
+                continue
             if segment.pop("since", None) or segment.get("withheld"):
                 segment["cursor"], segment["withheld"] = segment["start"], 0
 
@@ -443,6 +454,10 @@ def _people(current: dict | None) -> set[str]:
 
 def _disclaim(current: dict) -> None:
     """A fork of somebody else's session: none of it is recorded, though `import` may claim it."""
+    # Unless a part was switched off or typed while paused, which nobody may claim.
+    if _private(current):
+        _make_private(current)
+        return
     current.update(profile=None, held="handover", why=HANDOVER)
     for file in current["files"].values():
         file["segments"] = [_segment(None, 0, claimable=True)]
@@ -588,6 +603,81 @@ def reopen(current: dict, config: dict, resumed: bool, grace: float) -> None:
         switch(current, "ask", "resumed, and nobody said by whom", grace)
 
 
+# --- pausing --------------------------------------------------------------------------
+
+PAUSED = "recording is paused on this machine; /promptkeep:resume"
+
+# The hooks that say Claude has finished answering. A new process has, too.
+TURN_ENDS = ("Stop", "StopFailure", "Interrupt", "SessionEnd", "SessionStart")
+
+
+def pause(current: dict) -> None:
+    """From here on nobody owns what is written, until ``resume``.
+
+    What was written before stays with its owner and still goes out. The owner
+    is remembered in ``paused``, with whether anything was typed meanwhile and
+    whether Claude is still answering that.
+    """
+    if current.get("paused"):
+        return
+    before = {key: current.get(key) for key in ("profile", "held", "why", "since")}
+    switch(current, "off", PAUSED)
+    current["since"] = before["since"]
+    current["paused"] = {**before, "used": False, "busy": False}
+
+
+def resume(current: dict) -> None:
+    """Go back to recording for whoever it was; what was written while paused stays out.
+
+    Claude may still be answering something typed while paused, and nothing in
+    that answer says so. Then this waits, and the end of the turn calls again.
+    """
+    paused = current.get("paused")
+    if not paused or paused["busy"]:
+        return
+    del current["paused"]
+
+    # Take in what appeared while paused, while it still belongs to nobody.
+    found = scan(current)
+    current.update({key: paused[key] for key in ("profile", "held", "why")})
+    if paused["used"]:
+        _not_alone(current)
+        current["after_pause"] = True
+
+    # A sub-agent at work may have been given something typed while paused, so of a
+    # used session only the transcript itself goes on.
+    for name in list(current["files"]):
+        if name == MAIN or not paused["used"]:
+            _cut(current, name, found)
+    if not paused["used"]:
+        for blob in current["blobs"].values():
+            if blob["profile"] == current["profile"]:
+                blob["sealed"] = None
+
+
+def _observe_pause(current: dict, event: dict, config: dict, typed: bool) -> None:
+    """Keep a session in step with the pause: note what is typed in it, enter or leave it."""
+    if config["paused"]:
+        pause(current)
+    paused = current.get("paused")
+    if not paused:
+        return
+
+    # Somebody else going on with it: whose it would be afterwards is anybody's guess.
+    if event.get("source") == "resume" or state.forced_profile():
+        name, _ = state.resolve(config, current["cwd"], state.recall_choice())
+        if paused["profile"] and state.owner(name) != paused["profile"]:
+            del current["paused"]
+            return
+
+    if typed:
+        paused["used"] = paused["busy"] = True
+    elif event.get("hook_event_name") in TURN_ENDS:
+        paused["busy"] = False
+    if not config["paused"]:
+        resume(current)
+
+
 def _cut(current: dict, name: str, found: dict) -> None:
     """End a line file's last segment at its present end; the session's owner opens the next."""
     file = current["files"][name]
@@ -641,12 +731,16 @@ def observe(current: dict, event: dict, config: dict) -> None:
     # now on" means from a moment ago. Our own commands are not use of a session.
     prompted = event.get("hook_event_name") == "UserPromptSubmit"
     grace = 2 if prompted else 0
-    if prompted and not str(event.get("prompt") or "").lstrip().startswith("/promptkeep:"):
+    typed = prompted and not str(event.get("prompt") or "").lstrip().startswith("/promptkeep:")
+    if typed:
         current["used"] = True
 
     source = event.get("source")
     if current["seen"]:
-        reopen(current, config, source == "resume", grace)
+        if current.get("paused") or config["paused"]:
+            _observe_pause(current, event, config, typed)
+        else:
+            reopen(current, config, source == "resume", grace)
         return
 
     cwd = event.get("cwd")
@@ -671,6 +765,14 @@ def observe(current: dict, event: dict, config: dict) -> None:
         _not_alone(current, grace)
     scan(current, existing_is_unknown=source not in ("startup", "clear", "fork"))
     current["seen"] = True
+
+    # First met while paused: what it holds may have been typed since, so it is private.
+    if config["paused"]:
+        _observe_pause(current, event, config, typed)
+        for file in current["files"].values():
+            file["segments"] = [_segment(None, 0)]
+        for blob in current["blobs"].values():
+            blob.update(profile=None, claimable=False, undecided=False)
 
 
 def spool(current: dict, attachments: list, limit: int) -> None:
@@ -745,7 +847,8 @@ def _waiting_files(current: dict) -> list[tuple[str, str, str | None, int]]:
             end = info.st_size if segment["end"] is None else min(segment["end"], info.st_size)
             if segment["profile"] is not None or segment.get("claimable"):
                 rows.append((name, path, segment["profile"], end - segment["cursor"]))
-            rows.append((name, path, None, segment.get("withheld", 0)))
+            if not segment.get("after_pause"):
+                rows.append((name, path, None, segment.get("withheld", 0)))
 
         # Whole files.
         blob = current["blobs"].get(name)
@@ -785,6 +888,8 @@ def claim(current: dict, profile: str, only: str = "claimable") -> None:
 
     # And for what was passed over in the owner's own segments.
     for segment in segments if only == "claimable" else []:
+        if segment.get("after_pause"):
+            continue
         if segment["profile"] == profile and (segment.get("withheld") or segment.get("since")):
             segment.pop("since", None)
             segment["cursor"], segment["withheld"] = segment["start"], 0

@@ -12,6 +12,7 @@ travel with them.
     names     name -> {"identity", "url"}: what each name ever stood for, kept after forget
     default   a profile name, "off", or null
     rules     folder -> a profile name or "off"
+    paused    when somebody paused recording on this login, or null
 """
 
 from __future__ import annotations
@@ -124,7 +125,8 @@ def load_config() -> dict:
     """The configuration, with every key present even before the first pairing."""
     empty = {"device": None, "profiles": {}, "names": {}, "default": None, "rules": {}}
     # default_chosen: a person picked the default, rather than the order of pairing.
-    return {**empty, "default_chosen": False, **read_json(home() / "config.json", {})}
+    more = {"default_chosen": False, "paused": None}
+    return {**empty, **more, **read_json(home() / "config.json", {})}
 
 
 @contextmanager

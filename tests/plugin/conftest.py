@@ -59,6 +59,7 @@ class StubHub:
         self.sessions: dict[str, dict] = {}
         self.requests: list[tuple[str, str]] = []
         self.failures: list[int] = []
+        self.paused: dict[str, str | None] = {}
         self.impostor: tuple[int, dict] | None = None
         self.limits = {"max_file_bytes": 50 * 1024 * 1024, "max_request_bytes": 144 * 1024 * 1024}
         self.during_ingest = None
@@ -133,6 +134,9 @@ class StubHub:
         # Scripted trouble, one status per write request.
         if self.failures:
             return self.failures.pop(0), {"error": "scripted", "detail": "as the test asked"}
+        if path == "/v1/device":
+            self.paused[identity] = json.loads(body)["paused_at"]
+            return 200, {"paused_at": self.paused[identity]}
         if path == "/v1/ingest":
             return self._ingest(identity, headers, body)
         return self._put(identity, path, headers, body)

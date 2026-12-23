@@ -20,6 +20,14 @@ Works on macOS and Linux with Python 3.9 or newer, and on Windows inside WSL.
 
 ## Install
 
+If your hub's admin sent you a command like this one, run it in a terminal and you are done:
+
+```sh
+curl -fsSL https://hub.example.com/i/ABCD-EFGH | sh
+```
+
+By hand, in Claude Code:
+
 ```
 /plugin install promptkeep --marketplace Mercity-AI/promptkeep
 ```
@@ -78,6 +86,16 @@ under the other's name. On a machine that asks, resuming asks again.
 If somebody else already typed in the session, `use` stops recording it and tells you to type
 `/clear`. What came before stays with its owner. This is because an answer still on its way could
 otherwise end up under the wrong name.
+
+## Pausing
+
+`/promptkeep:pause` stops recording on this machine, in every open session, until
+`/promptkeep:resume`. What you type and what Claude answers in between is never sent, not later
+either. What came before is still sent.
+
+You can go on in the same session afterwards. Claude remembers what was said, though, and may repeat it
+once recording is back on; type `/clear` first if that matters. Every new session reminds you while
+recording is paused, and the hub's admin sees that it is, but not what you did.
 
 ## One Claude account on several computers
 
@@ -218,6 +236,7 @@ laptop. It sends everything still on disk; the hub ignores what it has.
 
 ## Turning it off
 
+- for a while: `/promptkeep:pause`
 - this session: `/promptkeep:use off`
 - this machine: `/promptkeep:use off --default`, or remove a profile with `promptkeep forget ann`
   in a terminal

@@ -252,6 +252,9 @@ class Batch:
         except (ValueError, AttributeError):
             return bool(cut["since"])
 
+        # Compacting sums up everything so far, so also what was typed while paused.
+        if cut["after_pause"] and record.get("isCompactSummary"):
+            return True
         if not isinstance(origin, str) or origin == cut["sid"]:
             return bool(cut["since"]) and made < cut["since"]
         if origin not in self.origins:
@@ -337,6 +340,33 @@ class Uploader:
         state.set_health(profile, problem)
         state.log(f"{profile}: {problem}")
 
+    def report_pause(self) -> None:
+        """Tell every hub whether this machine is paused, if it has not heard yet.
+
+        So that whoever runs the hub can tell a paused laptop from a broken one.
+        A hub from before this existed says 404, which is an answer as well.
+        """
+        paused = self.config["paused"]
+        told = state.read_json(state.home() / "reported.json", {})
+        for profile in self.config["profiles"]:
+            if told.get(profile) == paused or not self.usable(profile):
+                continue
+            body = json.dumps({"paused_at": paused}).encode()
+            try:
+                status, _ = self.call(
+                    profile,
+                    "POST",
+                    "/v1/device",
+                    body,
+                    lambda said: said.get("paused_at", "") == paused,
+                    Content_Type="application/json",
+                )
+            except Blocked:
+                continue
+            if status < 300 or status == 404:
+                told[profile] = paused
+        state.write_json(state.folder() / "reported.json", told)
+
     # --- one session
 
     def serve(self, sid: str) -> bool:
@@ -418,6 +448,7 @@ class Uploader:
                     "profile": segment["profile"],
                     "cursor": segment["cursor"],
                     "since": segment.get("since"),
+                    "after_pause": segment.get("after_pause", False),
                     "limit": limit,
                 }
         return None
@@ -620,6 +651,7 @@ def _work(uploader: Uploader) -> None:
         if notes:
             quiet = 0.0
             uploader.refresh()
+            uploader.report_pause()
             watched |= notes - {EVERYTHING}
 
         # A sweep: every session, for whatever it has left.
@@ -673,6 +705,7 @@ def run_now(sids: list[str]) -> Uploader | None:
     # A few rounds, for files that were still being written in the first.
     uploader = Uploader()
     try:
+        uploader.report_pause()
         left = sids
         for _ in range(5):
             left = [sid for sid in left if uploader.serve(sid)]

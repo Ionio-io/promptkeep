@@ -5,4 +5,4 @@ Bottom up: ``state`` (the private directory: config, locks, log) -> ``sessions``
 """
 
 # Must equal "version" in .claude-plugin/plugin.json; a test holds the two together.
-VERSION = "0.1.0"
+VERSION = "0.2.0"

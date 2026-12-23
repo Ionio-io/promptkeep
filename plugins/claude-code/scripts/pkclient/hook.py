@@ -50,6 +50,8 @@ def wake_uploader(*names: str) -> None:
 
 def notice(current: dict, config: dict) -> str:
     """The line shown at session start: who this is recorded as, and why."""
+    if config["paused"]:
+        return "promptkeep: recording is paused on this machine. To go on: /promptkeep:resume"
     profile, why = current["profile"], current["why"]
     if current.get("held") == "undecided":
         names = " or ".join(f"/promptkeep:use {name}" for name in config["profiles"])

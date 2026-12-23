@@ -1,6 +1,6 @@
-"""The commands a person types: setup, use, status, sync, import, forget.
+"""The commands a person types: setup, use, pause, resume, status, sync, import, forget.
 
-The first four are also skills (``/promptkeep:setup`` and so on), so whatever is
+The first six are also skills (``/promptkeep:setup`` and so on), so whatever is
 printed here ends up in a conversation. Nothing here ever prints a token.
 """
 
@@ -92,7 +92,7 @@ def setup(args: argparse.Namespace) -> None:
     body = json.dumps({"code": args.code, "device": device}).encode()
     status, answer = _ask(hub, "POST", "/v1/pair", body, Content_Type="application/json")
     if status == 403:
-        raise Refused("The hub did not accept that code. A code works once, for 15 minutes.")
+        raise Refused("The hub did not accept that code. A code works once, and not for long.")
     if status != 200 or not answer.get("token"):
         raise Refused(f"The hub did not pair this machine: {upload.explain(status, answer)}")
 
@@ -188,7 +188,14 @@ def _use_session(sid: str, name: str) -> None:
     # A session no hook has reported yet decides when the first one does.
     why = "chosen with /promptkeep:use"
     with sessions.session(sid, create=True) as current:
-        if not current["seen"]:
+        if current.get("paused"):
+            # Off outlasts the pause; whose it is can only be said once it is over.
+            if name != "off":
+                raise Refused("Recording is paused. Type /promptkeep:resume first.")
+            del current["paused"]
+            current["why"] = why
+            said = f"This session is {_recorded(name)}, also after the pause."
+        elif not current["seen"]:
             current["chosen"] = name
             said = f"From here on this session is {_recorded(name)}."
         elif name != "off" and current["profile"] == name:
@@ -276,6 +283,64 @@ def use(args: argparse.Namespace) -> None:
         raise Refused("Not inside a Claude Code session. Add --here [PATH] or --default.")
 
 
+# --- pause and resume -----------------------------------------------------------------
+
+
+def _every_session(change) -> None:
+    """Apply ``change`` to each session here that still has a transcript.
+
+    One that is gone, or cannot be read, must not keep the others from it: the
+    next hook of a session does the same (see ``sessions.observe``).
+    """
+    for sid in sessions.known():
+        try:
+            with sessions.session(sid) as current:
+                if current["seen"] and sessions.MAIN in sessions.files_on_disk(current):
+                    change(current)
+        except Exception as error:
+            state.log(f"{sid}: {type(error).__name__}: {error}")
+
+
+def pause(args: argparse.Namespace) -> None:
+    """Stop recording on this login, in open sessions too, until `resume`."""
+    with state.edit_config() as config:
+        if not config["profiles"]:
+            raise Refused("This machine is not paired, so nothing is recorded anyway.")
+        already = config["paused"]
+        config["paused"] = already or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    # The configuration first: a hook in between then pauses its session itself.
+    _every_session(sessions.pause)
+    hook.wake_uploader(hook.EVERYTHING)
+
+    print("Recording was already paused." if already else "Recording is paused on this machine.")
+    print("What you type from now on is not sent, now or later. To go on: /promptkeep:resume")
+
+
+def resume(args: argparse.Namespace) -> None:
+    """Record again. What was typed while paused stays on this machine."""
+    with state.edit_config() as config:
+        was, config["paused"] = config["paused"], None
+
+    # Whoever types this in a session is not waiting for an answer there.
+    sid = _session_arg(args)
+    if sid and sessions.peek(sid):
+        with sessions.session(sid) as current:
+            if current.get("paused"):
+                current["paused"]["busy"] = False
+    _every_session(sessions.resume)
+    hook.wake_uploader(hook.EVERYTHING)
+
+    if not was:
+        print("Recording was not paused.")
+        return
+    print("Recording again, from your next message. What you typed while paused is not sent.")
+    current = sessions.peek(sid) if sid else None
+    if current and current.get("after_pause"):
+        print("Claude still remembers it, though, and may repeat it in this session.")
+        print("If that matters, type /clear before you go on.")
+
+
 # --- status ---------------------------------------------------------------------------
 
 
@@ -301,6 +366,10 @@ def status(args: argparse.Namespace) -> None:
         print("This machine is not paired. Nothing is recorded or sent.")
         print("Pair it: /promptkeep:setup <hub-url> <pairing-code>")
         return
+
+    if config["paused"]:
+        print(f"Recording is PAUSED on this machine since {config['paused']}.")
+        print("To go on: /promptkeep:resume\n")
 
     # This session, or what a session here would be.
     sid = _session_arg(args)
@@ -534,6 +603,8 @@ def _parser() -> argparse.ArgumentParser:
     where.add_argument("--here", nargs="?", const="", metavar="PATH", help="a folder's rule")
     where.add_argument("--default", action="store_true", help="this machine's default")
 
+    command("pause", pause, "stop recording on this machine until `resume`")
+    command("resume", resume, "record again; what was typed while paused is never sent")
     command("status", status, "show who is recorded, what is waiting, and the last error")
     sub = command("sync", sync, "send everything that is waiting, now")
     sub.add_argument(

@@ -49,6 +49,8 @@ the plugin holds them back.
 | `admin` | read everything, move and delete sessions |
 
 Tokens and identities are created with the CLI on the hub's host; there is no endpoint for it.
+The hub's web pages can add identities and make pairing codes too, for whoever signed in with an
+`admin` token. They are not part of this contract.
 
 ## Errors
 
@@ -73,12 +75,18 @@ The hub must therefore accept **any** line, including one that is not JSON.
 {"code": "ABCD-EFGH", "device": {"id": "<uuid>", "name": "MacBook", "os_user": "ann", "platform": "darwin"}}
 ```
 `200 {"token": "pkh_...", "identity": "ann", "name": "Ann", "device": "MacBook"}`.
-A code is single-use, lives 15 minutes, and is compared ignoring case and dashes. Unknown, used
+A code is single-use, lives as long as whoever made it chose (15 minutes from the CLI, 3 days from
+the web pages), and is compared ignoring case and dashes. Unknown, used
 and expired codes are one answer: `403 invalid_code`. More than 10 failures a minute: `429`.
 Pairing again for the same (identity, device) revokes that pair's earlier ingest tokens.
 
 ### `GET /v1/whoami` (any scope)
 `{"identity": "ann", "name": "Ann", "device": "MacBook", "scope": "ingest", "limits": {"max_file_bytes": 52428800, "max_request_bytes": 150994944}}`
+
+### `POST /v1/device` (`ingest`)
+`{"paused_at": "2026-01-01T10:00:00Z"}` while recording is paused on this machine, `null` once it is
+not. `200` with the same body. Only so that an admin can tell a paused laptop from a broken one; a
+client takes a `404` from an older hub as an answer.
 
 ### `POST /v1/ingest` (`ingest`), `Content-Encoding: gzip` optional
 ```json
@@ -138,6 +146,12 @@ identity. Listings answer `{"items": [...], "next_cursor": "..." | null}`. Blobs
 unless they are PNG, JPEG, GIF or WebP. Each answer shows one moment of the database, ownership
 included.
 
+## Installing
+
+`GET /i/{code}` (no auth) is a shell script that installs the plugin and pairs with the code:
+`curl -fsSL https://hub.example.com/i/ABCD-EFGH | sh`. Fetching it neither uses the code up nor says
+whether it exists.
+
 ## Storage
 
 Base64 payloads inside a line are lifted out into content-addressed files,
@@ -173,5 +187,11 @@ unclaimed, the fork is withheld whole, since it goes on quoting and summarising 
 sent, and the rest is counted as withheld. A whole file that is byte-identical to one of the same
 name in another session belongs to whoever owns that one.
 
-What nobody owns, other than `off`, can be assigned with `import`. It is never sent by itself, and
+**Pausing** holds for the whole machine. It cuts every session where it is; what is written until
+`resume` belongs to nobody, for good, like `off`. After it the same session goes on under its owner,
+except for what may repeat the paused part: records without a timestamp or dated earlier, the summary
+compacting makes, sub-agents that were at work, and an answer still under way. Claude's own later
+words may still refer to it, which only `/clear` prevents. A fork of such a session is not recorded.
+
+What nobody owns, other than `off` and what was paused, can be assigned with `import`. It is never sent by itself, and
 a bulk import leaves out sessions that changed hands; those are named one by one with `--only`.
