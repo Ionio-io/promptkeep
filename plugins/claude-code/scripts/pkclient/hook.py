@@ -52,6 +52,10 @@ def notice(current: dict, config: dict) -> str:
     """The line shown at session start: who this is recorded as, and why."""
     if config["paused"]:
         return "promptkeep: recording is paused on this machine. To go on: /promptkeep:resume"
+    if state.outside(config, current["cwd"]):
+        return "promptkeep: this folder is not recorded. To record it too: /promptkeep:only"
+    if current.get("paused_here"):
+        return "promptkeep: this chat is paused. To go on: /promptkeep:resume"
     profile, why = current["profile"], current["why"]
     if current.get("held") == "undecided":
         names = " or ".join(f"/promptkeep:use {name}" for name in config["profiles"])

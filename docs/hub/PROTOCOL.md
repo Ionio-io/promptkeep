@@ -188,10 +188,18 @@ sent, and the rest is counted as withheld. A whole file that is byte-identical t
 name in another session belongs to whoever owns that one.
 
 **Pausing** holds for the whole machine. It cuts every session where it is; what is written until
-`resume` belongs to nobody, for good, like `off`. After it the same session goes on under its owner,
+`resume` belongs to nobody, and neither `import` nor a sync elsewhere changes that. `sync` typed in that
+very session while paused, or `sync --paused` after it, gives what is there to its owner; what follows
+is still paused. After `resume` the same session goes on under its owner,
 except for what may repeat the paused part: records without a timestamp or dated earlier, the summary
 compacting makes, sub-agents that were at work, and an answer still under way. Claude's own later
 words may still refer to it, which only `/clear` prevents. A fork of such a session is not recorded.
+
+**Pausing one session** (`/promptkeep:pause chat`) is the same for that session alone, until `resume` is
+typed in it; a `resume` elsewhere does not end it. The hub is not told.
+
+**Limiting recording to folders** (`/promptkeep:only`) is the same pause for every session whose cwd is
+outside them, or unknown, for as long as that is so, except that no `sync` releases it. It outranks all four steps above. The hub is not told.
 
 What nobody owns, other than `off` and what was paused, can be assigned with `import`. It is never sent by itself, and
 a bulk import leaves out sessions that changed hands; those are named one by one with `--only`.

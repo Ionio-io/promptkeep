@@ -48,7 +48,8 @@ there. Tell people so before you invite them.
 
 - anything from a laptop that never ran an install command
 - chats from before it was connected, unless that person imports them
-- anything typed while paused, not even later
+- anything typed while paused, unless that person types `/promptkeep:sync` in the same chat
+- projects somebody left out with `/promptkeep:only`
 
 ## Who can do what
 
@@ -58,4 +59,5 @@ there. Tell people so before you invite them.
 | Read chats on the hub | no | yes, everybody's |
 | Add people, disconnect laptops, move or delete chats | no | yes |
 
-An admin sees **that** a laptop is paused, never what was typed meanwhile.
+An admin sees **that** a laptop is paused, never what was typed meanwhile. A laptop limited to some
+projects, or with a single chat paused, shows as recording; the hub is not told about either.

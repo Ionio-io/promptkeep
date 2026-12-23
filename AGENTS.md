@@ -220,8 +220,10 @@ so never copy its contents into a tracked file. Read it before touching the serv
 - **A session never changes hands once used** (`sessions.withhold`), be it by `use`, by resuming
   (`reopen`) or by forking (`_trace`). A cut in a file does not
   separate one person's late output from the next one's first words, whatever the timing.
-- **What was typed while paused is never sent**, not by `import` or `sync --again` either. Segments
-  after a pause say `after_pause`, and whatever lifts a `since` has to skip them.
+- **What was typed while paused is sent only by `sync` typed in that session** (`sessions.release`; after
+  `resume` only with `--paused`), never by `import`, `sync --again` or for another session. Segments
+  after a pause say `after_pause`, and whatever lifts a `since` has to skip them. Folders outside `only`
+  are paused the same way, but nothing releases them: ask `sessions.withheld`, never `config["paused"]` alone.
 - **Only the hub's own acknowledgement moves a cursor**, one that accounts for what was sent. A bare
   2xx may be a proxy's login page.
 - **Hooks exit 0, print nothing but the SessionStart notice, and never wait for the network.**

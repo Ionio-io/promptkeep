@@ -147,6 +147,19 @@ def test_sessions_started_while_paused(ann):
     assert "after" in got and "secret" not in got
 
 
+def test_a_session_open_but_still_empty_when_the_pause_began(ann):
+    """Its first prompt is on disk before the hook that reports it, and is not sent."""
+    waiting, other = ann.session(), ann.session()
+    waiting.start()
+    pause(other)
+    turn(waiting, "secret", "secret answer")
+    resume(other)
+    turn(waiting, "after", "two")
+
+    got = heard(waiting)
+    assert "after" in got and "secret" not in got
+
+
 def test_a_session_first_met_by_a_prompt_while_paused(ann):
     """Its record is there before its hook, and must not count as merely unclaimed."""
     pause(ann.session())

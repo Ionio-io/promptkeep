@@ -27,7 +27,7 @@ Don't add them a second time.
 >
 > From then on, your prompts, Claude's answers and the files it reads are stored, and our admins can
 > read them. For anything private, type `/promptkeep:pause` first and `/promptkeep:resume` afterwards.
-> What you type in between is never sent.
+> What you type in between stays on your laptop, unless you type `/promptkeep:sync` in that chat.
 
 ## For the person who was invited
 
@@ -41,11 +41,17 @@ That's all. In Claude Code you can type:
 | Command | What it does |
 |---|---|
 | `/promptkeep:pause` | stops recording on this laptop, in every open chat |
+| `/promptkeep:pause chat` | stops recording only the chat you type it in |
 | `/promptkeep:resume` | records again, from your next message |
+| `/promptkeep:sync` | sends now. In a paused chat, it sends that chat with what you typed while paused |
+| `/promptkeep:only` | records only the project you type it in, and no others. Type it in another project to add that one |
+| `/promptkeep:only clear` | records every project again |
 | `/promptkeep:status` | says whether it is recording, and as whom |
 
 Claude remembers what you said while paused and may repeat it once recording is back on. If that matters,
 type `/clear` before you resume.
+
+The plugin keeps itself up to date: a new version is in use after Claude Code's next start or two.
 
 To remove it for good: `claude plugin uninstall promptkeep@promptkeep`.
 

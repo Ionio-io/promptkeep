@@ -21,7 +21,10 @@ how deprecations work, is in [docs/API.md](docs/API.md).
 - The hub has web pages for its admins: people and their laptops, sessions,
   prompts, and one-line install commands (`curl … | sh`) that install the plugin
   and connect a laptop. `/promptkeep:pause` and `/promptkeep:resume` stop and
-  restart recording on a machine; what is typed in between is never sent.
+  restart recording on a machine; what is typed in between is not sent,
+  unless `/promptkeep:sync` is typed in that same chat.
+  `/promptkeep:pause chat` pauses a single chat, `/promptkeep:only` limits
+  recording to the project it is typed in, and the plugin updates itself.
 
 - Provider adapter interface (`promptkeep.integrations.ProviderAdapter`): all
   provider-specific knowledge now lives in an adapter, and the tracking

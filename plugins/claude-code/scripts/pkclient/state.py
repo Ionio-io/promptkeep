@@ -13,6 +13,7 @@ travel with them.
     default   a profile name, "off", or null
     rules     folder -> a profile name or "off"
     paused    when somebody paused recording on this login, or null
+    only      the folders recording is limited to; empty: no limit
 """
 
 from __future__ import annotations
@@ -125,7 +126,7 @@ def load_config() -> dict:
     """The configuration, with every key present even before the first pairing."""
     empty = {"device": None, "profiles": {}, "names": {}, "default": None, "rules": {}}
     # default_chosen: a person picked the default, rather than the order of pairing.
-    more = {"default_chosen": False, "paused": None}
+    more = {"default_chosen": False, "paused": None, "only": []}
     return {**empty, **more, **read_json(home() / "config.json", {})}
 
 
@@ -142,6 +143,26 @@ def limits_of(config: dict, profile: str | None) -> dict:
     """The size caps the profile's hub announced when it was paired."""
     known = config["profiles"].get(profile) or {}
     return {**DEFAULT_LIMITS, **(known.get("limits") or {})}
+
+
+# --- what is not recorded at all --------------------------------------------------------
+
+PAUSED = "recording is paused on this machine; /promptkeep:resume"
+CHAT = "this chat is paused; /promptkeep:resume"
+OUTSIDE = "only chosen folders are recorded on this machine; to add this one: /promptkeep:only"
+
+
+def outside(config: dict, cwd: str | None) -> bool:
+    """Whether recording is limited to folders that ``cwd`` is not in. An unknown one is not."""
+    return bool(config["only"]) and not match_rule(dict.fromkeys(config["only"], ""), cwd)
+
+
+def withheld(config: dict, cwd: str | None) -> str | None:
+    """Why nothing typed in this folder is recorded now, whoever types it; None if it is."""
+    # In this order: what was typed in a folder left out may not be sent, paused or not.
+    if outside(config, cwd):
+        return OUTSIDE
+    return PAUSED if config["paused"] else None
 
 
 # --- identity -------------------------------------------------------------------------

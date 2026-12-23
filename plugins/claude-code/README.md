@@ -90,12 +90,37 @@ otherwise end up under the wrong name.
 ## Pausing
 
 `/promptkeep:pause` stops recording on this machine, in every open session, until
-`/promptkeep:resume`. What you type and what Claude answers in between is never sent, not later
-either. What came before is still sent.
+`/promptkeep:resume`. What you type and what Claude answers in between stays on this machine, also
+after you resume. What came before is still sent.
+
+**Only one chat?** `/promptkeep:pause chat` pauses the chat you type it in, until `/promptkeep:resume` in
+that same chat. Your other chats go on being recorded, and so does a new one after `/clear`. Resuming
+somewhere else leaves it paused. The hub's admin does not see this kind of pause.
+
+**Changed your mind about a chat?** Type `/promptkeep:sync` in it while paused, and all of it so far is
+sent. Recording stays paused, so what you type next is not, until you sync again. Your other chats are
+left alone. After `/promptkeep:resume` it takes `/promptkeep:sync --paused`, so that an ordinary sync
+never sends something private by accident. Never sent: a chat that is `off`, anything typed in a folder
+that `/promptkeep:only` left out, and anything typed while paused before version 0.3.0.
 
 You can go on in the same session afterwards. Claude remembers what was said, though, and may repeat it
 once recording is back on; type `/clear` first if that matters. Every new session reminds you while
 recording is paused, and the hub's admin sees that it is, but not what you did.
+
+## Only some projects
+
+`/promptkeep:only` limits recording to the project folder you type it in, and everything below it. Type
+it in another project, or give it a path, to add that one. Everywhere else nothing is recorded, in
+sessions that are already open too. What you type there is never sent, not even after you lift the limit.
+
+| Command | What it does |
+|---|---|
+| `/promptkeep:only` | records this folder, and no other that you have not added |
+| `/promptkeep:only ~/work/shop` | adds that folder |
+| `/promptkeep:only clear` | every folder is recorded again |
+
+What counts is the folder Claude was started in. What was recorded before the limit stays on the hub.
+The limit says where recording happens, and [the rules above](#who-is-being-recorded) still say as whom.
 
 ## One Claude account on several computers
 
@@ -187,6 +212,7 @@ read the same files, the other's sessions included. If that matters, use separat
 ## What is not sent
 
 - anything from a machine that is not paired, or from a session that is `off`
+- anything typed while recording is paused, unless you sync that chat, or outside the folders you limited it to
 - sessions from before pairing, unless you import them
 - files over 50 MB; the hub gets their name and size instead
 - files that a prompt only mentions, beyond what Claude read into the conversation
@@ -219,11 +245,23 @@ Read the list of folders before you add `--yes`: everything on it is stored as t
 Folders whose rule names somebody else are left out, and so are sessions more than one person used:
 assign those one at a time with `--only`.
 
+## Updates
+
+Pairing switches on Claude Code's own auto-update for this plugin, unless you had decided about that
+before. Claude Code then looks for a new version within ten minutes of your first message and uses it
+from its next start, or after `/reload-plugins`. To turn it off: `/plugin`, **Marketplaces**,
+**promptkeep**. It also stays off where `DISABLE_AUTOUPDATER` is set. By hand:
+
+```sh
+claude plugin marketplace update promptkeep && claude plugin update promptkeep@promptkeep
+```
+
 ## When something is wrong
 
 - `/promptkeep:status` shows who this session is recorded as and why, what is waiting, and the last
   error.
-- `/promptkeep:sync` sends everything that is waiting and says how it went.
+- `/promptkeep:sync` sends everything that is waiting, says how it went, and what of this chat was left
+  out and why.
 - `~/.promptkeep/claude-code/client.log` has the details. It never contains tokens or conversations.
 
 Being offline loses nothing. Sessions stay on disk and are sent when you next start Claude Code.
@@ -236,7 +274,8 @@ laptop. It sends everything still on disk; the hub ignores what it has.
 
 ## Turning it off
 
-- for a while: `/promptkeep:pause`
+- for a while: `/promptkeep:pause`, or `/promptkeep:pause chat` for one chat
+- everywhere but in some projects: `/promptkeep:only`
 - this session: `/promptkeep:use off`
 - this machine: `/promptkeep:use off --default`, or remove a profile with `promptkeep forget ann`
   in a terminal
